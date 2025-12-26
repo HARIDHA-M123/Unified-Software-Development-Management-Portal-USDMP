@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>USDMP - Unified Software Development Management Portal</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .form-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            resize: vertical;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .task-list {
+            display: flex;
+            gap: 20px;
+            margin-top: 30px;
+        }
+        .task-column {
+            flex: 1;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .task-item {
+            background: #f9f9f9;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+        .priority-high { border-left-color: #dc3545; }
+        .priority-medium { border-left-color: #ffc107; }
+        .priority-low { border-left-color: #28a745; }
+        .status-btn {
+            margin: 5px;
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>USDMP - Unified Software Development Management Portal</h1>
+        
+        <div class="form-section">
+            <h2>Enter Requirement (NLP-Powered)</h2>
+            <textarea id="requirementInput" placeholder="Enter your requirement in natural language (e.g., 'Implement secure user login module which is high priority and urgent')" rows="4"></textarea>
+            <br>
+            <button onclick="createTask()">Create Task</button>
+        </div>
+        
+        <div id="tasksContainer">
+            <h2>Tasks</h2>
+            <div class="task-list">
+                <div class="task-column">
+                    <h3>TODO</h3>
+                    <div id="todoTasks"></div>
+                </div>
+                <div class="task-column">
+                    <h3>IN PROGRESS</h3>
+                    <div id="inProgressTasks"></div>
+                </div>
+                <div class="task-column">
+                    <h3>DONE</h3>
+                    <div id="doneTasks"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Load tasks when page loads
+        window.onload = function() {
+            loadTasks();
+        };
+
+        async function loadTasks() {
+            try {
+                const response = await fetch('/api/tasks');
+                const tasks = await response.json();
+                
+                // Clear existing tasks
+                document.getElementById('todoTasks').innerHTML = '';
+                document.getElementById('inProgressTasks').innerHTML = '';
+                document.getElementById('doneTasks').innerHTML = '';
+                
+                // Group tasks by status
+                const todoTasks = tasks.filter(task => task.status === 'TODO');
+                const inProgressTasks = tasks.filter(task => task.status === 'IN_PROGRESS');
+                const doneTasks = tasks.filter(task => task.status === 'DONE');
+                
+                // Render tasks in their respective columns
+                renderTasks(todoTasks, 'todoTasks');
+                renderTasks(inProgressTasks, 'inProgressTasks');
+                renderTasks(doneTasks, 'doneTasks');
+            } catch (error) {
+                console.error('Error loading tasks:', error);
+            }
+        }
+
+        function renderTasks(tasks, containerId) {
+            const container = document.getElementById(containerId);
+            
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.className = `task-item priority-${task.priority.toLowerCase()}`;
+                taskElement.innerHTML = `
+                    <strong>${task.title}</strong>
+                    <div>Priority: ${task.priority}</div>
+                    <div>Requirement: ${task.requirement}</div>
+                    <div>Status: ${task.status}</div>
+                    <button class="status-btn" onclick="updateTaskStatus(${task.id}, 'TODO')">TODO</button>
+                    <button class="status-btn" onclick="updateTaskStatus(${task.id}, 'IN_PROGRESS')">IN PROG</button>
+                    <button class="status-btn" onclick="updateTaskStatus(${task.id}, 'DONE')">DONE</button>
+                    <button class="status-btn" onclick="deleteTask(${task.id})">DELETE</button>
+                `;
+                container.appendChild(taskElement);
+            });
+        }
+
+        async function createTask() {
+            const requirement = document.getElementById('requirementInput').value.trim();
+            
+            if (!requirement) {
+                alert('Please enter a requirement');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/tasks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ requirement: requirement })
+                });
+                
+                if (response.ok) {
+                    document.getElementById('requirementInput').value = '';
+                    loadTasks(); // Refresh the task list
+                } else {
+                    const error = await response.json();
+                    alert('Error creating task: ' + error.error);
+                }
+            } catch (error) {
+                console.error('Error creating task:', error);
+                alert('Error creating task');
+            }
+        }
+
+        async function updateTaskStatus(taskId, status) {
+            try {
+                const response = await fetch(`/api/tasks/${taskId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ status: status })
+                });
+                
+                if (response.ok) {
+                    loadTasks(); // Refresh the task list
+                } else {
+                    const error = await response.json();
+                    alert('Error updating task: ' + error.error);
+                }
+            } catch (error) {
+                console.error('Error updating task:', error);
+                alert('Error updating task');
+            }
+        }
+
+        async function deleteTask(taskId) {
+            if (!confirm('Are you sure you want to delete this task?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/tasks/${taskId}`, {
+                    method: 'DELETE'
+                });
+                
+                if (response.ok) {
+                    loadTasks(); // Refresh the task list
+                } else {
+                    const error = await response.json();
+                    alert('Error deleting task: ' + error.error);
+                }
+            } catch (error) {
+                console.error('Error deleting task:', error);
+                alert('Error deleting task');
+            }
+        }
+    </script>
+</body>
+</html>
