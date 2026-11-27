@@ -15,7 +15,6 @@ USDMP is a centralized web application that integrates multiple aspects of the s
 - Task visualization with charts (status and priority distribution)
 
 ## Tech Stack
-
 - **Frontend**: React.js, TypeScript, CSS, Recharts
 - **Backend**: Python, Flask, PyJWT
 - **Database**: In-memory storage (with MongoDB option)
